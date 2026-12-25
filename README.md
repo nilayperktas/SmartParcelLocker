@@ -1,23 +1,37 @@
 # Dual DMC8 Smart Parcel Locker
 
-A two-compartment parcel locker simulated in DEEDS. A user controller verifies a demonstration PIN and a second controller checks compartment occupancy and drives the locks. A shared flashing indicator responds to an open door without unlock permission or three consecutive incorrect PIN confirmations.
+A two-compartment parcel locker simulated in DEEDS using two DMC8 processors programmed in Assembly. The system supports parcel deposit and pickup, checks whether each compartment is occupied, and allows one compartment to be unlocked at a time.
+
+## How it works
+
+1. The left DMC8 reads the PIN, locker selection, and operation when `CONFIRM` is pressed. If the PIN is valid, it sends a request to the right DMC8.
+2. The right DMC8 checks occupancy and whether a lock is already active. It returns an acknowledgment and a result. Both controllers poll their inputs to complete the `REQ`/`ACK` handshake.
+3. The left DMC8 shows the result on `STATUS`, `ACCEPTED`, and `DENIED`. The right DMC8 controls `UNLOCK1` and `UNLOCK2`.
+
+The alarm LED flashes if a door opens without unlock permission or if three consecutive PIN attempts are incorrect.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
-| `Dual DMC8 smart Locker System.pbs` | Complete Deeds-DcS schematic with the two controller projects embedded. |
-| `User_Controller_PinAlarm.mc8` | DMC8 Assembly for the left controller. |
-| `Locker_Controller.mc8` | DMC8 Assembly for the right controller. |
-| `SmartParcelLocker_Report.pdf` | Design, firmware, reference comparison, and test procedures. |
+| [DEEDS circuit](Dual%20DMC8%20smart%20Locker%20System.pbs) | Complete schematic with both controller projects embedded. |
+| [User_Controller_PinAlarm.mc8](User_Controller_PinAlarm.mc8) | Assembly for the left DMC8. |
+| [Locker_Controller.mc8](Locker_Controller.mc8) | Assembly for the right DMC8. |
+| [SmartParcelLocker_Report.pdf](SmartParcelLocker_Report.pdf) | Design, Assembly logic, comparison with Chapter 4, and test procedures. |
 
 ## Run the simulation
 
 1. Install [DEEDS](https://www.digitalelectronicsdeeds.com/downloads.html) on Windows. The project was developed with Deeds-DcS and Deeds-McE 3.02.349.
 2. Extract the project folder and open `Dual DMC8 smart Locker System.pbs` with **Deeds-DcS**. The controller projects are embedded. To reload a controller, right-click it, choose **Load Microcomputer Project**, then load `User_Controller_PinAlarm.mc8` on the left and `Locker_Controller.mc8` on the right.
 3. Choose **Simulation by Animation** using the blue Play button. Enable clock animation with the clock icon near the frequency field, and move the animation speed slider to approximately **20 kHz**. This is the interactive playback rate for the simulator.
-4. For a clean start set both `DOOR_OPEN` switches and both occupancy switches to `0`. `LOCKER = 0` selects compartment 1 and its demonstration PIN is `6`. `LOCKER = 1` selects compartment 2 and its PIN is `9`. Set `MODE = 0` for deposit or `MODE = 1` for pickup.
-5. Press and release `CONFIRM` once. Read `STATUS`, `ACCEPTED`, `DENIED`, and the selected `UNLOCK` indicator. Use `DOOR1_OPEN` and `DOOR2_OPEN` to simulate the door position. Use `OCCU1` and `OCCU2` to simulate occupied (`1`) or empty (`0`). Press `CLOSE` after setting the door position to closed (`0`) to relock.
+4. Set `DOOR1_OPEN`, `DOOR2_OPEN`, `OCCU1`, and `OCCU2` to `0` to begin with both compartments closed and empty. Choose a locker and enter its demonstration PIN using the table below.
+5. Set `MODE = 0` to deposit a parcel or `MODE = 1` to pick one up. Press and release `CONFIRM` once and check `STATUS` and the `UNLOCK` indicators.
+6. Simulate the door position with `DOOR1_OPEN` or `DOOR2_OPEN` (`1` for open). After a deposit, set the corresponding `OCCU` switch to `1`. After pickup, set it to `0`. Finish by setting the door switch to `0` and pressing `CLOSE` to relock.
+
+| `LOCKER` | Compartment | Demo PIN |
+| --- | --- | --- |
+| `0` | 1 | `6` |
+| `1` | 2 | `9` |
 
 ## Expected results
 
