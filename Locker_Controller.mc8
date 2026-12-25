@@ -1,0 +1,136 @@
+***** DeedsMcE Project File *****
+* If you read this message, you need to install the last version of Deeds! *
+FVR 3
+SYS 1
+CPU 1
+FCK 2
+ROM 4
+RAM 4
+PIA 0
+PIB 1
+PIC 2
+PID 3
+PIE 4
+PIF 5
+PIG 6
+PIH 7
+POA 0
+POB 1
+POC 2
+POD 3
+POE 4
+POF 5
+POG 6
+POH 7
+INT 007 SRC 002 PRT 000 TMD 001 TIN 019 EIN 003 
+INT 006 SRC 002 PRT 000 TMD 001 TIN 019 EIN 003 
+INT 005 SRC 002 PRT 000 TMD 001 TIN 019 EIN 003 
+INT 004 SRC 002 PRT 000 TMD 001 TIN 019 EIN 003 
+INT 003 SRC 002 PRT 000 TMD 001 TIN 019 EIN 003 
+INT 002 SRC 002 PRT 000 TMD 001 TIN 019 EIN 003 
+INT 001 SRC 002 PRT 000 TMD 001 TIN 019 EIN 003 
+INT 000 SRC 002 PRT 000 TMD 001 TIN 019 EIN 003 
+******* Project File END ********
+; Smart Parcel Locker - DMC8 2 (locker controller)
+; IB: locker bit 0, mode bit 1, REQ bit 2
+; IC: occupied1 bit 0, occupied2 bit 1, close bit 2
+; OA: ACK bit 0, response bits 1..2
+; OC: unlock1 bit 0, unlock2 bit 1
+
+REQUEST_PORT EQU 01h
+SENSOR_PORT  EQU 02h
+ACK_PORT     EQU 00h
+LOCK_PORT    EQU 02h
+
+ORG 0000h
+JP START
+
+ORG 0100h
+START:
+    DI
+    LD D,00h           ; Lock state: 0=closed, 1/2=open
+    LD A,00h
+    OUT (ACK_PORT),A
+    OUT (LOCK_PORT),A
+
+MAIN_LOOP:
+    ; Close button takes priority over a new request.
+    IN A,(SENSOR_PORT)
+    AND 04h
+    JP Z,READ_REQ
+    LD D,00h
+    LD A,00h
+    OUT (LOCK_PORT),A
+
+WAIT_CLOSE:
+    IN A,(SENSOR_PORT)
+    AND 04h
+    JP NZ,WAIT_CLOSE
+
+READ_REQ:
+    IN A,(REQUEST_PORT)
+    LD B,A
+    AND 04h
+    JP Z,MAIN_LOOP
+
+    ; Never unlock a second door while one is already open.
+    LD A,D
+    CP 00h
+    JP NZ,RESP_BUSY
+
+    ; C is the bit mask of the selected locker sensor/lock.
+    LD C,01h
+    LD A,B
+    AND 01h
+    JP Z,READ_SENSOR
+    LD C,02h
+
+READ_SENSOR:
+    IN A,(SENSOR_PORT)
+    AND C
+    LD E,A
+    LD A,B
+    AND 02h
+    JP Z,DEPOSIT
+
+    ; Pickup requires an occupied locker.
+    LD A,E
+    CP 00h
+    JP Z,RESP_EMPTY
+    JP OPEN_LOCK
+
+DEPOSIT:
+    ; Deposit requires an empty locker.
+    LD A,E
+    CP 00h
+    JP NZ,RESP_FULL
+
+OPEN_LOCK:
+    LD A,C
+    LD D,A
+    OUT (LOCK_PORT),A
+    LD A,01h          ; ACK=1, result=00 (success)
+    JP RESPOND
+
+RESP_FULL:
+    LD A,03h          ; ACK=1, result=01 (occupied)
+    JP RESPOND
+
+RESP_EMPTY:
+    LD A,05h          ; ACK=1, result=10 (empty)
+    JP RESPOND
+
+RESP_BUSY:
+    LD A,07h          ; ACK=1, result=11 (busy)
+
+RESPOND:
+    OUT (ACK_PORT),A
+
+WAIT_REQ_LOW:
+    ; Keep response stable until the user controller clears REQ.
+    IN A,(REQUEST_PORT)
+    AND 04h
+    JP NZ,WAIT_REQ_LOW
+    LD A,00h
+    OUT (ACK_PORT),A
+    JP MAIN_LOOP
